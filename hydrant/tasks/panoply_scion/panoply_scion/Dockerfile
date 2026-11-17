@@ -6,24 +6,20 @@ MAINTAINER nclark@broadinstitute.org
 # to being based on it (it already provides optparse, cmapR, etc.).
 
 # System libraries
-#   zlib1g-dev:       headers to compile cmapR's Bioconductor dependencies (Rhdf5lib, XVector)
 #   libxml2, libglpk40: runtime libraries for igraph (a SCION dependency); libgmp10 comes with glpk
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends zlib1g-dev libxml2 libglpk40 \
+    && apt-get install -y --no-install-recommends libxml2 libglpk40 \
     && rm -rf /var/lib/apt/lists/*
 
 
 # CRAN packages needed beyond SCION's own dependencies (installed with SCION below):
-#   optparse (command-line parsing in the scion_*.R scripts), remotes (install_github),
-#   BiocManager (Bioconductor repository URLs)
-RUN install2.r --error --skipinstalled -n $(nproc) optparse remotes BiocManager \
-    && rm -rf /tmp/downloaded_packages
+#   optparse (command-line parsing in the scion_*.R scripts), remotes (install_github)
+RUN install2.r --error --skipinstalled -n $(nproc) optparse remotes
 
-# cmapR (reads the GCT inputs) from Bioconductor, pinned to repository v3.23 for stability
+# Install cmapR from prebuilt Linux binaries, using CRAN and BioConductor repositories library
 RUN Rscript -e 'options(Ncpus = parallel::detectCores()); \
-      Sys.setenv(MAKEFLAGS = paste0("-j", parallel::detectCores())); \
-      install.packages("cmapR", repos = BiocManager::repositories(version = "3.23"))' \
-    && rm -rf /tmp/downloaded_packages /tmp/Rtmp*
+      install.packages("cmapR", repos = c(getOption("repos"), "https://p3m.dev/bioconductor/__linux__/noble/2026-06-23/packages/3.23/bioc")); \
+      stopifnot(requireNamespace("cmapR", quietly = TRUE))' # stop if package didn't build
 
 
 # SCION and its CRAN dependencies (cluster, doParallel, dtw, dtwclust, fastICA, ggplot2,
@@ -31,7 +27,11 @@ RUN Rscript -e 'options(Ncpus = parallel::detectCores()); \
 # rebuilds this step. MAKEFLAGS speeds up the one dependency (Matrix) that gets compiled
 # from source here.
 ARG scion_ref=master
-RUN MAKEFLAGS="-j$(nproc)" Rscript -e "remotes::install_github('nmclark2/SCION', ref = '${scion_ref}', upgrade = 'never')" \
-    && rm -rf /tmp/downloaded_packages /tmp/Rtmp*
+RUN MAKEFLAGS="-j$(nproc)" Rscript -e "remotes::install_github('nmclark2/SCION', ref = '${scion_ref}', upgrade = 'never')"
+
+
+## cleanup files from package installs
+RUN rm -rf /tmp/downloaded_packages /tmp/Rtmp*
+
 
 COPY src /prot/proteomics/Projects/PGDAC/src
