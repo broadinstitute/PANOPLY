@@ -1,4 +1,4 @@
-FROM rocker/r-ver:4.2.1
+FROM rocker/r-ver:4.6.0
 MAINTAINER nclark@broadinstitute.org
 
 # SCION requires R >= 4.0, but panoply_common is built on R 3.6.3, so this image is
@@ -19,14 +19,10 @@ RUN apt-get update \
 RUN install2.r --error --skipinstalled -n $(nproc) optparse remotes BiocManager \
     && rm -rf /tmp/downloaded_packages
 
-# cmapR (reads the GCT inputs) is a Bioconductor package; its dependencies are compiled
-# from source, so build in parallel. Bioconductor is pinned to 3.15 (June 2022): the default
-# for R 4.2.1 is 3.16, whose cytolib needs a newer Boost (BH) than this CRAN snapshot has.
-# BiocManager::install() won't pin an older release, so point install.packages() at the
-# 3.15 repositories directly.
+# cmapR (reads the GCT inputs) from Bioconductor, pinned to repository v3.23 for stability
 RUN Rscript -e 'options(Ncpus = parallel::detectCores()); \
       Sys.setenv(MAKEFLAGS = paste0("-j", parallel::detectCores())); \
-      install.packages("cmapR", repos = BiocManager::repositories(version = "3.15"))' \
+      install.packages("cmapR", repos = BiocManager::repositories(version = "3.23"))' \
     && rm -rf /tmp/downloaded_packages /tmp/Rtmp*
 
 
