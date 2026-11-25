@@ -1,8 +1,9 @@
-script.dir <<- "/ptm-sea"  # needed for ssGSEA2.0
 src.dir <<- "/ptm-sea/src"
 
-source(paste0(src.dir,"/ssGSEA2.0.R"))
-source(paste0(src.dir,"/panoply_ptmsea_functions.R"))
+suppressPackageStartupMessages({
+    library(ssGSEA3)
+    library(glue)
+})
 
 
 MAIN_WD <- getwd()
@@ -62,7 +63,7 @@ copy_from_bucket_to_project_dir <- function(filename) {
 
 #' @title Get correct PTMsigDB for PTM-SEA
 #'
-#' @param id_type_out: type of IDs in PTM (options: "uniprot", "flanking", "sitegrpid")
+#' @param id_type_out: type of IDs in PTM (options: "uniprot", "seqwin")
 #' @param organism: organism database (options: "human", "mouse", "rat")
 #'
 #' @return protein | transcript | gene_id |
@@ -72,10 +73,8 @@ get_ptm_sig_db <- function(id_type_out, organism) {
             id_opt <- "uniprot"
         } else if (id_type_out == "seqwin") {
             id_opt <- "flanking"
-        } else if (id_type_out == "psp") {
-            id_opt <- "sitegrpid"
         } else {
-            print("unsupported `id_type_out` was selected")
+            stop("unsupported `id_type_out` was selected: PTMsigDB is only available for \"uniprot\" and \"seqwin\"")
         }
         ptm_sig_db <- file.path("/ptm-sea/db/ptmsigdb", paste0("ptm.sig.db.all.", id_opt, ".", organism, ".v2.0.0.gmt"))
     } else {
@@ -86,7 +85,7 @@ get_ptm_sig_db <- function(id_type_out, organism) {
     return(ptm_sig_db)
 }
 
-#' @title Runs preprocess-GCT.R to keep fully localized sites
+#' @title Runs ssGSEA3::preprocessGCT() to keep fully localized sites
 #'
 #' @return input_ds_proc: processed GCT input for PTM-SEA
 preprocess_gct <- function() {
@@ -98,6 +97,7 @@ preprocess_gct <- function() {
         id.type = id_type,
         id.type.out = id_type_out,
         acc.type = acc_type_in,
+        organism = organism,
         seqwin.col = seqwin_col,
         gene.col = gene_symbol_col,
         humanize.gene.names = humanize_gene,
@@ -105,13 +105,11 @@ preprocess_gct <- function() {
         mode = mode,
         mod.res = residue,
         mod.type = ptm,
-        appenddim = FALSE,
-        preprocess.gct = TRUE
+        appenddim = FALSE
     )
 
-    out_path <- file.path(project_output, "fn.out")
-    writeLines(out, con = out_path)
-    input_ds_proc <<- file.path(project_output, system(paste("cat", out_path), intern = TRUE))  # locate processed GCT file
+    # preprocessGCT() writes the processed GCT to the working directory and returns its file name in attr(, "path")
+    input_ds_proc <<- file.path(project_output, basename(attr(out, "path")))  # locate processed GCT file
 
     setwd(MAIN_WD)  # change to normal work directory
 }
@@ -123,7 +121,7 @@ run_ptm_sea <- function(save_to_bucket = TRUE, name = NULL) {
     setwd(project_output)  # change to folder to write
     
     log.file <- file.path(project_output, paste0(output_prefix, '_ssgsea.log.txt'))
-    res <- ssGSEA2(
+    res <- ssGSEA3(
         input.ds = input_ds_proc,
         gene.set.databases = ptm_sig_db,
         output.prefix = output_prefix,
@@ -141,6 +139,9 @@ run_ptm_sea <- function(save_to_bucket = TRUE, name = NULL) {
         spare.cores = 0,
         log.file = log.file
     )
+
+    # save the full result object; it is used to generate the report
+    saveRDS(res, file.path(project_output, paste0(output_prefix, "-result.rds")))
 
     setwd(MAIN_WD)  # change to normal work directory
     
@@ -167,7 +168,7 @@ save_results_to_bucket <- function(name = NULL) {
     setwd(MAIN_WD)  # change to normal work directory
 }
 
-#' @title Runs rmd-ssgsea.r to create PTM-SEA Report
+#' @title Runs ssgsea-renderRMD.R to create PTM-SEA Report
 generate_report <- function(name = NULL) {
   setwd(project_report) 
   
@@ -176,14 +177,15 @@ generate_report <- function(name = NULL) {
   # tar output for ssGSEA Report
   system(glue("tar -C {project_output} -czf {label}.tar.gz ."), intern = TRUE, ignore.stdout = TRUE)
   # generate ssGSEA Report
-  system(paste(glue("Rscript {src.dir}/rmd-ssgsea.r"),
-               glue("-t {label}.tar.gz"),
-               glue("-l {label}"),
-               glue("-z {src.dir}"), glue("-p TRUE"),
-               glue("-f {max_fdr}"), glue("-n {top_n}")),
+  system(paste(glue("Rscript {src.dir}/ssgsea-renderRMD.R"),
+               glue("--tarball {label}.tar.gz"),
+               glue("--label {label}"),
+               glue("--split_by_prefix TRUE"),
+               glue("--fdr {max_fdr}"), glue("--top_n {top_n}")),
          intern = TRUE, ignore.stdout = TRUE)
   
-  output_html <- glue("report_{label}.html")
+  output_html <- glue("{label}_ssGSEA_rmd.html")
+  if (!file.exists(output_html)) stop("Report was not generated: ", output_html, " not found. Was PTM-SEA run with this version of the notebook?")
   system(paste("gsutil cp", output_html, file.path(bucket, output_html)),
          intern = TRUE, ignore.stdout = TRUE)
   print(paste("Output zip copied to the bucket:", output_html))
