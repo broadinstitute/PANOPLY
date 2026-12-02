@@ -64,7 +64,7 @@ The heatmap in **Figure `r fig_count`** depicts normalized enrichment scores (NE
 ***
 
 ```{r, include=TRUE, fig.align='left', fig.cap=paste0('**Figure ', fig_count,'**: Normalized enrichment scores (NES) of gene sets across columns of the input data matrix. Asterisks indicate gene sets with FDR < ', fdr,'. Shown are up to ', top_n,' most significant gene sets with positive and up to ', top_n,' with negative scores.'), echo=FALSE}
-knitr::include_graphics(fn.png)
+knitr::include_graphics(fn.png, rel_path = FALSE)  # keep the absolute path: pandoc does not run in the output folder
 ```
 
 
