@@ -231,7 +231,7 @@ panoply_nmf_postprocess:
 ## ssGSEA default  parameters (projection)
 panoply_ssgsea:
   nperm: 1000
-  weight: 0                     ## NOTE (2025-10-21) weight is currently bugged and should not be changed from 0 (historical default was 0.75)
+  weight: 0
   sample_norm_type: "rank"      ## rank, log, log.rank, none
   correl_type: "z.score"        ## "rank", "z.score", "symm.rank"
   statistic: "area.under.RES"   ## "area.under.RES", "Kolmogorov-Smirnov" 
