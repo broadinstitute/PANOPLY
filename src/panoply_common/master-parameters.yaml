@@ -269,6 +269,24 @@ panoply_ssgsea_report:
   split_by_prefix: NULL         ## If TRUE, separate heatmaps will be created for pathways with unique prefixes '<prefix>-<pathway_name>'.
                                 ## turned on by default for PTM-SEA pathways, but can be manually overridden with this parameter.
 
+################################
+## SCION network inference
+panoply_scion:
+  gene_id_col: NULL             # rdesc column holding gene symbols; NULL = use global_parameters$gene_mapping$gene_id_col
+  ptm_type: "SM"                # PTM omes only: PTM site ID convention of the search engine -- "SM" (SpectrumMill) or "FP" (FragPipe)
+  ptm_sep: "_"                  # separator joining gene symbol and PTM site in row names (e.g. MEF2C_S453s)
+  clustering_method: "kmeans"   # how genes are grouped before inference: "kmeans", "dtw", "ica", or "none"
+  clustering_threshold: 0.5     # clustering threshold (used by the "dtw" and "ica" methods only)
+  connect_hubs: TRUE            # if clustering, also infer a network connecting each cluster's hub gene (highest out-degree regulator)
+  weight_threshold: 0           # manual edge-weight cutoff; keep at 0, since a nonzero cutoff applied before the FDR comparison biases it (FDR threshold is applied afterwards)
+  normalize: FALSE              # rescale each network to [0, 1]; keep FALSE, since normalizing the real and permuted networks separately invalidates the FDR comparison
+  nb_trees: 10000               # number of trees per random forest
+  seed: 2023                    # random seed for the real network (clustering + inference)
+  n_permutations: 100           # number of permuted networks used to estimate the FDR (each runs as its own parallel task)
+  permute_dim: "col"            # permutation scheme: "col" (validated default) or "row" (independently shuffle each gene's values across samples)
+  base_seed: 0                  # permutation i uses random seed base_seed + i
+  target_fdr: 0.05              # FDR used to set the final edge-weight threshold
+
 ###################################
 ## DEV_ parameters for developers 
 ## - DO NOT EDIT

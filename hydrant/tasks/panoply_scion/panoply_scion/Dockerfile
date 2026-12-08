@@ -13,8 +13,9 @@ RUN apt-get update \
 
 
 # CRAN packages needed beyond SCION's own dependencies (installed with SCION below):
-#   optparse (command-line parsing in the scion_*.R scripts), remotes (install_github)
-RUN install2.r --error --skipinstalled -n $(nproc) optparse remotes
+#   optparse (command-line parsing in the scion_*.R scripts), yaml (reads master-parameters.yaml),
+#   remotes (install_github)
+RUN install2.r --error --skipinstalled -n $(nproc) optparse yaml remotes
 
 # Install cmapR from prebuilt Linux binaries, using CRAN and BioConductor repositories library
 RUN Rscript -e 'options(Ncpus = parallel::detectCores()); \

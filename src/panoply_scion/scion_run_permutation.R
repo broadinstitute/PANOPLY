@@ -8,6 +8,7 @@ suppressMessages({
   library(optparse)
   library(SCION)
 })
+source("/prot/proteomics/Projects/PGDAC/src/panoply_params.R")
 
 option_list <- list(
   make_option("--target_rds", type = "character"),
@@ -15,12 +16,16 @@ option_list <- list(
   make_option("--cluster_assignment_rds", type = "character"),
   make_option("--params_rds", type = "character"),
   make_option("--index", type = "integer"),
-  make_option("--base_seed", type = "integer", default = 0),
-  make_option("--permute_dim", type = "character", default = "col"),
+  make_option("--base_seed", type = "integer"),
+  make_option("--permute_dim", type = "character"),
   make_option("--num_cores", type = "integer", default = 1),
+  make_option("--yaml", type = "character", dest = "yaml_file",
+              help = "master-parameters.yaml; its panoply_scion section supplies base_seed and permute_dim unless given on the command line"),
   make_option("--out_dir", type = "character", default = ".")
 )
 opt <- parse_args(OptionParser(option_list = option_list))
+opt <- panoply_resolve_params(opt, option_list, section = "panoply_scion",
+                              params = c("base_seed", "permute_dim"))
 
 dir.create(opt$out_dir, recursive = TRUE, showWarnings = FALSE)
 

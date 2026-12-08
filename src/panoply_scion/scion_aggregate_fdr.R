@@ -7,15 +7,19 @@ suppressMessages({
   library(optparse)
   library(SCION)
 })
+source("/prot/proteomics/Projects/PGDAC/src/panoply_params.R")
 
 option_list <- list(
   make_option("--network_rds", type = "character"),
   make_option("--network_tsv", type = "character"),
   make_option("--permutation_dir", type = "character"),
-  make_option("--target_fdr", type = "double", default = 0.05),
+  make_option("--target_fdr", type = "double"),
+  make_option("--yaml", type = "character", dest = "yaml_file",
+              help = "master-parameters.yaml; its panoply_scion section supplies target_fdr unless given on the command line"),
   make_option("--out_dir", type = "character", default = ".")
 )
 opt <- parse_args(OptionParser(option_list = option_list))
+opt <- panoply_resolve_params(opt, option_list, section = "panoply_scion", params = "target_fdr")
 
 dir.create(opt$out_dir, recursive = TRUE, showWarnings = FALSE)
 

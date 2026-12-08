@@ -130,7 +130,8 @@ workflow panoply_main {
             ome = ome_type,
             pome_gct_file = input_pome,
             mrna_gct_file = select_first([input_rna]),
-            TF_file = scion_tf_file
+            TF_file = scion_tf_file,
+            yaml = yaml
         }
       }
     }

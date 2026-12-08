@@ -1,63 +1,28 @@
 version 1.1
 
-## Runs SCION network inference, sharding permutation-based FDR thresholding
-## across one scatter shard per permutation instead of one long serial task.
-## Backed by the `SCION` R package (github.com/nmclark2/SCION) rather than the
-## loose scripts this task previously vendored -- see that repo's inst/wdl/
-## for the same workflow packaged for standalone (non-PANOPLY) use, sharing
-## this same Docker image.
-##
-## clustering_method defaults to "kmeans" with no clustering_data_file, matching
-## the old task's always-cluster-via-kmeans default: cluster_genes() auto-derives
-## the clustering matrix from the target+regulator data (regulator data takes
-## precedence for genes that are both) when none is supplied.
-##
-## pome_gct_file's row names are rebuilt from its rdesc metadata (see
-## scion_prepare_gct.R) rather than used as raw GCT row IDs: gene_id_col names
-## the rdesc column holding the gene symbol (matching the gene_id_col
-## convention used elsewhere in PANOPLY, e.g. panoply_harmonize), and for PTM
-## omes (ome = phosphoproteome/acetylome/ubiquitylome) the PTM site is also
-## extracted from the raw row ID and appended via ptm_sep, per the
-## SpectrumMill (ptm_type = "SM") or FragPipe (ptm_type = "FP") ID convention.
-##
-## panoply_scion_aggregate_fdr always bundles its outputs into one
-## scion_results.tar.gz, matching how panoply_cmap_analysis/blacksheep/
-## immune_analysis/so_nmf tasks each always produce a single tar output
-## regardless of caller (no standalone-vs-unified distinction needed).
-##
-## TF_file is optional: if omitted, panoply_scion_run_real falls back to the
-## generic TF_names_v_1.01.txt regulator list bundled into the Docker image
-## (see Dockerfile's `COPY src ...`) rather than requiring every run to
-## supply its own.
-
 workflow panoply_scion_workflow {
   input {
     String ome
     File pome_gct_file
     File mrna_gct_file
-    # regulator/TF gene list; if omitted, panoply_scion_run_real falls back
-    # to the generic TF_names_v_1.01.txt list bundled into the Docker image
-    File? TF_file
+    File? TF_file         # regulator/TF gene list; if omitted, falls back to list bundled into the Docker image
+    File yaml             # master parameter file
 
-    String gene_id_col = "geneSymbol"
-    String ptm_type = "SM"
-    String clustering_method = "kmeans"
-    Float weight_threshold = 0
-    Boolean normalize = false
-    # real BRCA test data (13830 target genes x 266 filtered TF regulators,
-    # kmeans clustering) took 665s wall time and ~4GB peak memory at 8 cores;
-    # permutation shards reuse the fixed clustering and so do strictly less
-    # work, well within these same defaults.
+    String? gene_id_col
+    String? ptm_type
+    String? clustering_method
+    Float? weight_threshold
+    Boolean? normalize
+    String? ptm_sep
+    Int? seed
+    Int? nb_trees
+
+    Int? n_permutations
+    String? permute_dim
+    Int? base_seed
+    Float? target_fdr
+
     Int num_cores = 8
-    String ptm_sep = "_"
-    Int seed = 2023
-    Int nb_trees = 10000
-
-    Int n_permutations = 100
-    String permute_dim = "col"
-    Int base_seed = 0
-    Float target_fdr = 0.05
-
     Int memory = 32
     Int disk_space = 50
     Int num_preemptions = 0
@@ -69,6 +34,7 @@ workflow panoply_scion_workflow {
       mrna_gct_file = mrna_gct_file,
       pome_gct_file = pome_gct_file,
       TF_file = TF_file,
+      yaml = yaml,
       gene_id_col = gene_id_col,
       ptm_type = ptm_type,
       clustering_method = clustering_method,
@@ -78,14 +44,16 @@ workflow panoply_scion_workflow {
       ptm_sep = ptm_sep,
       seed = seed,
       nb_trees = nb_trees,
+      n_permutations = n_permutations,
       memory = memory,
       disk_space = disk_space,
       num_preemptions = num_preemptions
   }
 
-  scatter (i in range(n_permutations)) {
+  scatter (i in range(panoply_scion_run_real.permutation_count)) {
     call panoply_scion_run_permutation {
       input:
+        yaml = yaml,
         target_rds = panoply_scion_run_real.target_rds,
         reg_rds = panoply_scion_run_real.reg_rds,
         cluster_assignment_rds = panoply_scion_run_real.cluster_assignment_rds,
@@ -105,6 +73,7 @@ workflow panoply_scion_workflow {
       network_rds = panoply_scion_run_real.network_rds,
       network_tsv = panoply_scion_run_real.network_tsv,
       permutation_files = panoply_scion_run_permutation.permutation_rds,
+      yaml = yaml,
       target_fdr = target_fdr,
       num_preemptions = num_preemptions
   }
@@ -131,15 +100,17 @@ task panoply_scion_run_real {
     File mrna_gct_file
     File pome_gct_file
     File? TF_file
-    String gene_id_col
-    String ptm_type
-    String clustering_method
-    Float weight_threshold
-    Boolean normalize
+    File yaml
+    String? gene_id_col
+    String? ptm_type
+    String? clustering_method
+    Float? weight_threshold
+    Boolean? normalize
     Int num_cores
-    String ptm_sep
-    Int seed
-    Int nb_trees
+    String? ptm_sep
+    Int? seed
+    Int? nb_trees
+    Int? n_permutations
     Int memory
     Int disk_space
     Int num_preemptions
@@ -151,16 +122,18 @@ task panoply_scion_run_real {
       --target_data_file ~{mrna_gct_file} \
       --reg_data_file ~{pome_gct_file} \
       --ome ~{ome} \
-      --gene_id_col '~{gene_id_col}' \
-      --ptm_type ~{ptm_type} \
-      ~{"--reg_genes_file " + TF_file} --gene_list_header FALSE \
-      --clustering_method ~{clustering_method} \
-      --weightthreshold ~{weight_threshold} \
-      --normalize ~{normalize} \
+      --yaml ~{yaml} \
+      ~{if defined(gene_id_col) then "--gene_id_col '~{gene_id_col}'" else ""} \
+      ~{if defined(ptm_type) then "--ptm_type ~{ptm_type}" else ""} \
+      ~{if defined(TF_file) then "--reg_genes_file ~{TF_file}" else ""} --gene_list_header FALSE \
+      ~{if defined(clustering_method) then "--clustering_method ~{clustering_method}" else ""} \
+      ~{if defined(weight_threshold) then "--weightthreshold ~{weight_threshold}" else ""} \
+      ~{if defined(normalize) then "--normalize ~{normalize}" else ""} \
       --num_cores ~{num_cores} \
-      --ptm_sep '~{ptm_sep}' \
-      --seed ~{seed} \
-      --nb_trees ~{nb_trees} \
+      ~{if defined(ptm_sep) then "--ptm_sep '~{ptm_sep}'" else ""} \
+      ~{if defined(seed) then "--seed ~{seed}" else ""} \
+      ~{if defined(nb_trees) then "--nb_trees ~{nb_trees}" else ""} \
+      ~{if defined(n_permutations) then "--n_permutations ~{n_permutations}" else ""} \
       --out_dir out
 
     cp out/network.tsv "out/~{ome}-SCION-network-full.tsv"
@@ -173,6 +146,7 @@ task panoply_scion_run_real {
     File reg_rds = "out/reg.rds"
     File cluster_assignment_rds = "out/cluster_assignment.rds"
     File params_rds = "out/params.rds"
+    Int permutation_count = read_int("out/n_permutations.txt")
   }
 
   runtime {
@@ -186,13 +160,14 @@ task panoply_scion_run_real {
 
 task panoply_scion_run_permutation {
   input {
+    File yaml
     File target_rds
     File reg_rds
     File cluster_assignment_rds
     File params_rds
     Int index
-    Int base_seed
-    String permute_dim
+    Int? base_seed
+    String? permute_dim
     Int num_cores
     Int memory
     Int disk_space
@@ -207,8 +182,9 @@ task panoply_scion_run_permutation {
       --cluster_assignment_rds ~{cluster_assignment_rds} \
       --params_rds ~{params_rds} \
       --index ~{index} \
-      --base_seed ~{base_seed} \
-      --permute_dim ~{permute_dim} \
+      --yaml ~{yaml} \
+      ~{if defined(base_seed) then "--base_seed ~{base_seed}" else ""} \
+      ~{if defined(permute_dim) then "--permute_dim ~{permute_dim}" else ""} \
       --num_cores ~{num_cores} \
       --out_dir out
   >>>
@@ -231,7 +207,8 @@ task panoply_scion_aggregate_fdr {
     File network_rds
     File network_tsv
     Array[File] permutation_files
-    Float target_fdr
+    File yaml
+    Float? target_fdr
     Int num_preemptions
   }
 
@@ -246,7 +223,8 @@ task panoply_scion_aggregate_fdr {
       --network_rds ~{network_rds} \
       --network_tsv ~{network_tsv} \
       --permutation_dir permutations \
-      --target_fdr ~{target_fdr} \
+      --yaml ~{yaml} \
+      ~{if defined(target_fdr) then "--target_fdr ~{target_fdr}" else ""} \
       --out_dir out
   >>>
 

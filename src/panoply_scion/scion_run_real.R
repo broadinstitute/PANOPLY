@@ -16,32 +16,50 @@ suppressMessages({
 # fixed deployment path (see panoply_scion.wdl) -- matches how this script
 # itself is always invoked, rather than a fragile self-locating dirname trick
 source("/prot/proteomics/Projects/PGDAC/src/scion_prepare_gct.R")
+source("/prot/proteomics/Projects/PGDAC/src/panoply_params.R")
 
 option_list <- list(
   make_option("--target_data_file", type = "character"),
   make_option("--reg_data_file", type = "character"),
   make_option("--ome", type = "character"),
-  make_option("--gene_id_col", type = "character", default = "geneSymbol"),
-  make_option("--ptm_type", type = "character", default = "SM"),
+  make_option("--gene_id_col", type = "character"),
+  make_option("--ptm_type", type = "character"),
   make_option("--target_genes_file", type = "character", default = NULL),
   make_option("--reg_genes_file", type = "character", default = NULL),
   make_option("--gene_list_header", type = "logical", default = TRUE),
   make_option("--clustering_data_file", type = "character", default = NULL),
-  make_option("--clustering_method", type = "character", default = "none"),
-  make_option("--clustering_threshold", type = "double", default = 0.5),
+  make_option("--clustering_method", type = "character"),
+  make_option("--clustering_threshold", type = "double"),
   make_option("--clusters_file", type = "character", default = NULL),
-  make_option("--connect_hubs", type = "logical", default = TRUE),
-  make_option("--weightthreshold", type = "double", default = 0),
-  make_option("--normalize", type = "logical", default = TRUE),
+  make_option("--connect_hubs", type = "logical"),
+  make_option("--weightthreshold", type = "double"),
+  make_option("--normalize", type = "logical"),
   make_option("--num_cores", type = "integer", default = 1),
-  make_option("--ptm_sep", type = "character", default = "."),
-  make_option("--seed", type = "integer", default = 2020),
-  make_option("--nb_trees", type = "integer", default = 10000),
+  make_option("--ptm_sep", type = "character"),
+  make_option("--seed", type = "integer"),
+  make_option("--nb_trees", type = "integer"),
+  make_option("--n_permutations", type = "integer",
+              help = "not used by this script; resolved here (command line > yaml) and written to n_permutations.txt so the WDL can size the permutation scatter"),
+  make_option("--yaml", type = "character", dest = "yaml_file",
+              help = "master-parameters.yaml; its panoply_scion section supplies every parameter not given on the command line"),
   make_option("--out_dir", type = "character", default = ".")
 )
 opt <- parse_args(OptionParser(option_list = option_list))
+opt <- panoply_resolve_params(
+  opt, option_list, section = "panoply_scion",
+  params = c("gene_id_col", "ptm_type", "clustering_method", "clustering_threshold",
+             "connect_hubs", "weightthreshold", "normalize", "ptm_sep", "seed", "nb_trees",
+             "n_permutations"),
+  # --weightthreshold predates the yaml's snake_case key
+  yaml_keys = c(weightthreshold = "weight_threshold"),
+  # gene_id_col is a global PANOPLY parameter (the notebook can override it for the whole
+  # run); NULL in the panoply_scion section means "use the global one"
+  global_keys = c(gene_id_col = "global_parameters$gene_mapping$gene_id_col")
+)
+if (opt$n_permutations < 1) stop("n_permutations must be at least 1 (got ", opt$n_permutations, ").")
 
 dir.create(opt$out_dir, recursive = TRUE, showWarnings = FALSE)
+writeLines(as.character(opt$n_permutations), file.path(opt$out_dir, "n_permutations.txt"))
 
 # bundled in the Docker image (see Dockerfile's `COPY src ...`) as a
 # generic default TF/regulator list; --reg_genes_file overrides it.
