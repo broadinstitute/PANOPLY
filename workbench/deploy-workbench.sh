@@ -52,7 +52,7 @@ Options:
                          independent of -y/--yes, which only covers the general upload prompt
       --refresh-databases
                          Run defaults/update-ssgsea-databases.sh first, to pull the latest GSEA
-                         Hallmark/PTM-SEA databases from broadinstitute/ssGSEA2.0 before staging
+                         Hallmark/PTM-SEA databases from broadinstitute/ssGSEA3.0 before staging
                          (off by default -- the existing defaults/ copy is used as-is otherwise)
   -h, --help            Show this help
 EOF

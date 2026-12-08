@@ -76,7 +76,7 @@ fi
 
 
 ## update ssGSEA and PTM-SEA databases in the shared defaults/ (also used by workbench/, see
-## workbench/deploy-workbench.sh) from the latest broadinstitute/ssGSEA2.0 release
+## workbench/deploy-workbench.sh) from the latest broadinstitute/ssGSEA3.0 release
 if [[ $d_flag == "true" ]]; then
   $panoply/defaults/update-ssgsea-databases.sh
 fi

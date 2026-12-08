@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Refreshes the GSEA Hallmark pathway database and PTM-SEA signature databases in this
-# defaults/ folder from the latest broadinstitute/ssGSEA2.0 release on GitHub.
+# defaults/ folder from the latest broadinstitute/ssGSEA3.0 release on GitHub.
 #
 # Both panda/ and workbench/ stage their own copy of these files from here (see
 # panda/build-notebook-docker.sh and workbench/deploy-workbench.sh), so nothing else needs to
@@ -22,8 +22,8 @@ DEFAULTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLONE_DIR="$(mktemp -d)"
 trap 'rm -rf "$CLONE_DIR"' EXIT
 
-echo "Cloning broadinstitute/ssGSEA2.0 ..."
-git clone --quiet https://github.com/broadinstitute/ssGSEA2.0.git "$CLONE_DIR"
+echo "Cloning broadinstitute/ssGSEA3.0 ..."
+git clone --quiet https://github.com/broadinstitute/ssGSEA3.0.git "$CLONE_DIR"
 
 ## update Hallmarks Pathway
 hallmark=$(ls "$CLONE_DIR"/db/msigdb/h.all.v* 2> /dev/null || true)
@@ -33,7 +33,7 @@ if [[ -n "$hallmark" ]]; then
   echo -e "${GREEN}Updating Hallmarks Geneset DB to '$(basename "$hallmark")'${NC}"
   cp "$hallmark" "$DEFAULTS_DIR/"
 else
-  echo -e "${RED}Could not find new hallmark pathway database in ssGSEA2.0 repository${NC}" >&2
+  echo -e "${RED}Could not find new hallmark pathway database in ssGSEA3.0 repository${NC}" >&2
 fi
 
 ## update PTM-Signature Database
@@ -48,10 +48,10 @@ if [[ -n "$ptmsig_ver" ]]; then
     cp "$ptmsig_fl" "$DEFAULTS_DIR/"
     cp "$ptmsig_uni" "$DEFAULTS_DIR/"
   else
-    echo -e "${RED}Could not find new PTM-Signature database(s) in ssGSEA2.0 repository${NC}" >&2
+    echo -e "${RED}Could not find new PTM-Signature database(s) in ssGSEA3.0 repository${NC}" >&2
   fi
 else
-  echo -e "${RED}Could not find PTM-Signature version directory in ssGSEA2.0 repository${NC}" >&2
+  echo -e "${RED}Could not find PTM-Signature version directory in ssGSEA3.0 repository${NC}" >&2
 fi
 
 echo "Done."
