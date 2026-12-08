@@ -27,10 +27,13 @@ saveRDS(fdr_result, file.path(opt$out_dir, "fdr_result.rds"))
 
 write_scion_network(fdr_result$thresholded_network, file.path(opt$out_dir, "thresholded_network.tsv"))
 
-ggplot2::ggsave(file.path(opt$out_dir, "fdr_curve.png"),
-                plot_fdr_curve(fdr_result, type = "curve"), width = 6, height = 5)
-ggplot2::ggsave(file.path(opt$out_dir, "weight_comparison.png"),
-                plot_fdr_curve(fdr_result, type = "weight_comparison"), width = 6, height = 5)
+# FDR plots are vector PDFs (like SCION::save_diagnostic_plots()); the network plot
+# below stays a PNG, since a vector network drawing can get very large and slow to
+# open once it has thousands of edges
+ggplot2::ggsave(file.path(opt$out_dir, "fdr_curve.pdf"),
+                plot_fdr_curve(fdr_result, type = "curve"), device = "pdf", width = 6, height = 5)
+ggplot2::ggsave(file.path(opt$out_dir, "weight_comparison.pdf"),
+                plot_fdr_curve(fdr_result, type = "weight_comparison"), device = "pdf", width = 6, height = 5)
 
 if (nrow(fdr_result$thresholded_network) > 0) {
   grDevices::png(file.path(opt$out_dir, "network_plot.png"), width = 2000, height = 2000, res = 300)
@@ -40,7 +43,7 @@ if (nrow(fdr_result$thresholded_network) > 0) {
 
 # bundle everything into one tar, matching how panoply_cmap_analysis/
 # blacksheep/immune_analysis/so_nmf each always produce a single tar output
-bundle_files <- c("thresholded_network.tsv", "fdr_curve.png", "weight_comparison.png", "fdr_result.rds")
+bundle_files <- c("thresholded_network.tsv", "fdr_curve.pdf", "weight_comparison.pdf", "fdr_result.rds")
 if (file.exists(file.path(opt$out_dir, "network_plot.png"))) {
   bundle_files <- c(bundle_files, "network_plot.png")
 }

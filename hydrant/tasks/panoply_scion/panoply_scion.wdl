@@ -112,8 +112,8 @@ workflow panoply_scion_workflow {
   output {
     File real_network_tsv = panoply_scion_run_real.network_tsv
     File thresholded_network_tsv = panoply_scion_aggregate_fdr.thresholded_network_tsv
-    File fdr_curve_png = panoply_scion_aggregate_fdr.fdr_curve_png
-    File weight_comparison_png = panoply_scion_aggregate_fdr.weight_comparison_png
+    File fdr_curve_pdf = panoply_scion_aggregate_fdr.fdr_curve_pdf
+    File weight_comparison_pdf = panoply_scion_aggregate_fdr.weight_comparison_pdf
     File? network_plot_png = panoply_scion_aggregate_fdr.network_plot_png
     File fdr_result_rds = panoply_scion_aggregate_fdr.fdr_result_rds
     File results_tar = panoply_scion_aggregate_fdr.results_tar
@@ -252,8 +252,8 @@ task panoply_scion_aggregate_fdr {
 
   output {
     File thresholded_network_tsv = "out/thresholded_network.tsv"
-    File fdr_curve_png = "out/fdr_curve.png"
-    File weight_comparison_png = "out/weight_comparison.png"
+    File fdr_curve_pdf = "out/fdr_curve.pdf"
+    File weight_comparison_pdf = "out/weight_comparison.pdf"
     File? network_plot_png = "out/network_plot.png"
     File fdr_result_rds = "out/fdr_result.rds"
     File results_tar = "out/scion_results.tar.gz"
