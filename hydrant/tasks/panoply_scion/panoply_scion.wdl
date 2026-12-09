@@ -194,7 +194,7 @@ task panoply_scion_run_permutation {
   }
 
   runtime {
-    container : "broadcptacdev/panoply_scion:latest"
+    container : "broadcptacdev/panoply_scion:test"
     memory : "~{memory}GB"
     disks : "local-disk ~{disk_space} SSD"
     cpu : num_cores
@@ -238,7 +238,7 @@ task panoply_scion_aggregate_fdr {
   }
 
   runtime {
-    container : "broadcptacdev/panoply_scion:latest"
+    container : "broadcptacdev/panoply_scion:test"
     memory : "8GB"
     disks : "local-disk 20 SSD"
     cpu : 1
